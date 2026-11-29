@@ -1,11 +1,13 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import re
 from uuid import uuid4
 
 from flask import Flask, render_template, request, redirect, url_for, abort
 from bson.objectid import ObjectId
 from bson.errors import InvalidId
 from PIL import Image, ImageOps
+from pymongo.errors import PyMongoError
 from werkzeug.utils import secure_filename
 
 import database as dbase
@@ -51,6 +53,33 @@ def save_poster(poster, title):
     poster_dir.mkdir(parents=True, exist_ok=True)
     poster_image.save(poster_dir / filename, format="JPEG")
     return url_for("static", filename=f"posters/{filename}")
+
+
+def remove_uploaded_poster(poster_url):
+    if not isinstance(poster_url, str):
+        return
+
+    prefix = url_for("static", filename="posters/")
+    if not poster_url.startswith(prefix):
+        return
+
+    filename = poster_url[len(prefix):]
+    if not re.fullmatch(r"[a-z0-9_-]+-[a-f0-9]{32}\.jpg", filename):
+        return
+
+    try:
+        static_dir = Path(app.static_folder).resolve()
+        poster_dir = static_dir / "posters"
+        if poster_dir.resolve() != poster_dir:
+            return
+        poster_path = poster_dir / filename
+        if poster_path.resolve() != poster_path:
+            return
+        if movies_collection.find_one({"poster_url": poster_url}, {"_id": 1}):
+            return
+        poster_path.unlink(missing_ok=True)
+    except (OSError, RuntimeError, PyMongoError):
+        app.logger.warning("No se pudo limpiar el póster %s.", filename, exc_info=True)
 
 
 # HU-01: Registrar película
@@ -194,16 +223,20 @@ def update_movie(movie_id):
 @app.route("/movies/<id>/delete", methods=["GET", "POST"])
 def delete_movie(id):
 
-    movie = get_movie(id)
+    if request.method == "GET":
+        return render_template("movies/delete.html", movie=get_movie(id))
 
-    if request.method == "POST":
-        movies_collection.delete_one({
-            "_id": ObjectId(id)
-        })
+    try:
+        movie_id = ObjectId(id)
+    except InvalidId:
+        abort(404, description="Película no encontrada.")
 
-        return redirect(url_for("list_movies"))
+    movie = movies_collection.find_one_and_delete({"_id": movie_id})
+    if movie is None:
+        abort(404, description="Película no encontrada.")
 
-    return render_template("movies/delete.html", movie=movie)
+    remove_uploaded_poster(movie.get("poster_url"))
+    return redirect(url_for("list_movies"))
 
 # HU-05: listar el catálogo de películas
 @app.route("/movies")
