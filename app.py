@@ -16,6 +16,7 @@ app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
 db = dbase.dbConnection()
 movies_collection = db["movies"]
+bolivia_timezone = timezone(timedelta(hours=-4))
 
 # Validar ID de MongoDB
 def get_movie(id):
@@ -28,6 +29,49 @@ def get_movie(id):
         return movie
     except InvalidId:
         abort(404, description="Película no encontrada.")
+
+
+def get_showtimes(movie):
+    """Return showtimes in a shape that also supports older datetime entries."""
+    showtimes = []
+    for index, item in enumerate(movie.get("showtimes", []) or []):
+        if isinstance(item, dict):
+            starts_at = item.get("starts_at")
+            showtime = dict(item)
+            showtime_id = showtime.get("id") or f"legacy-{index}"
+            room = str(showtime.get("room") or "").strip()
+        else:
+            starts_at = item
+            showtime_id = f"legacy-{index}"
+            room = ""
+
+        if not isinstance(starts_at, datetime):
+            continue
+        if starts_at.tzinfo is None:
+            starts_at = starts_at.replace(tzinfo=timezone.utc)
+
+        normalized = dict(item) if isinstance(item, dict) else {}
+        normalized.update({"id": showtime_id, "starts_at": starts_at, "room": room})
+        showtimes.append(normalized)
+    return showtimes
+
+
+def parse_showtime(value):
+    """Parse a local Bolivia datetime input and store it as UTC."""
+    try:
+        local_start = datetime.strptime(value.strip(), "%Y-%m-%dT%H:%M")
+    except (AttributeError, ValueError):
+        abort(400, description="Selecciona una fecha y hora válidas.")
+    return local_start.replace(tzinfo=bolivia_timezone).astimezone(timezone.utc)
+
+
+def validate_showtime_year(starts_at, movie):
+    try:
+        movie_year = int(movie.get("year", 1))
+    except (TypeError, ValueError):
+        movie_year = 1
+    if starts_at.astimezone(bolivia_timezone).year < movie_year:
+        abort(400, description="La función debe programarse en el año de estreno o después.")
 
 @app.route("/")
 def catalog_home():
@@ -119,21 +163,60 @@ def new_movie():
 @app.route("/movies/<movie_id>")
 def movie_detail(movie_id):
     movie = get_movie(movie_id)
-
-    # Convertir la hora actual a la zona horaria de Bolivia
-    bolivia = timezone(timedelta(hours=-4))
-    now_utc = datetime.now(timezone.utc)
-    upcoming = []
-
-    for starts_at in movie.get("showtimes", []):
-        if starts_at.tzinfo is None:
-            starts_at = starts_at.replace(tzinfo=timezone.utc)
+    showtimes = get_showtimes(movie)
+    for showtime in showtimes:
+        showtime["starts_at_local"] = showtime["starts_at"].astimezone(bolivia_timezone)
+    showtimes.sort(key=lambda item: item["starts_at"])
+    return render_template("movies/detail.html", movie=movie, showtimes=showtimes)
 
 
-        if starts_at >= now_utc:
-            upcoming.append(starts_at.astimezone(bolivia))
-    upcoming.sort()
-    return render_template("movies/detail.html", movie=movie, upcoming=upcoming)
+# HU-06: agregar una función a una película existente
+@app.route("/movies/<movie_id>/showtimes", methods=["POST"])
+def add_showtime(movie_id):
+    movie = get_movie(movie_id)
+    starts_at = parse_showtime(request.form.get("starts_at", ""))
+    validate_showtime_year(starts_at, movie)
+
+    showtimes = get_showtimes(movie)
+    showtimes.append({
+        "id": uuid4().hex,
+        "starts_at": starts_at,
+        "room": request.form.get("room", "").strip(),
+    })
+    movies_collection.update_one({"_id": movie["_id"]}, {"$set": {"showtimes": showtimes}})
+    return redirect(url_for("movie_detail", movie_id=movie_id))
+
+
+# HU-06: actualizar fecha, hora o sala de una función
+@app.route("/movies/<movie_id>/showtimes/<showtime_id>", methods=["POST"])
+def update_showtime(movie_id, showtime_id):
+    movie = get_movie(movie_id)
+    showtimes = get_showtimes(movie)
+    showtime = next((item for item in showtimes if item["id"] == showtime_id), None)
+    if showtime is None:
+        abort(404, description="Función no encontrada.")
+
+    starts_at = parse_showtime(request.form.get("starts_at", ""))
+    validate_showtime_year(starts_at, movie)
+    showtime.update({
+        "starts_at": starts_at,
+        "room": request.form.get("room", "").strip(),
+    })
+    movies_collection.update_one({"_id": movie["_id"]}, {"$set": {"showtimes": showtimes}})
+    return redirect(url_for("movie_detail", movie_id=movie_id))
+
+
+# HU-06: eliminar una función sin eliminar la película
+@app.route("/movies/<movie_id>/showtimes/<showtime_id>/delete", methods=["POST"])
+def delete_showtime(movie_id, showtime_id):
+    movie = get_movie(movie_id)
+    showtimes = get_showtimes(movie)
+    remaining = [item for item in showtimes if item["id"] != showtime_id]
+    if len(remaining) == len(showtimes):
+        abort(404, description="Función no encontrada.")
+
+    movies_collection.update_one({"_id": movie["_id"]}, {"$set": {"showtimes": remaining}})
+    return redirect(url_for("movie_detail", movie_id=movie_id))
 
 
 # HU-03: Editar los datos de la película

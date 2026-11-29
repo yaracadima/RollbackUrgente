@@ -6,17 +6,69 @@
   <img src="{{ movie.get('poster_url') or default_poster }}" alt="Póster de {{ movie.title }}"
        class="img-fluid rounded mb-3" width="180"
        onerror="this.onerror=null;this.src='{{ default_poster }}'">
-  <h2>Próximas funciones</h2>
-  <ul>
-  {% for starts_at in upcoming %}
-    <li>
-      {{ starts_at.strftime("%d/%m/%Y a las %H:%M") }}
-      · Asignación de sala pendiente
-    </li>
-  {% else %}
-    <li>No hay próximas funciones programadas.</li>
-  {% endfor %}
-</ul>
+  <section class="my-4" aria-labelledby="showtimes-title">
+    <h2 id="showtimes-title">Funciones y salas</h2>
+    {% if showtimes %}
+      <div class="d-grid gap-3">
+        {% for showtime in showtimes %}
+          <article class="card">
+            <div class="card-body">
+              <form method="post" action="{{ url_for('update_showtime', movie_id=movie._id, showtime_id=showtime.id) }}">
+                <div class="row g-3 align-items-end">
+                  <div class="col-md-5">
+                    <label class="form-label" for="starts-at-{{ showtime.id }}">Fecha y hora</label>
+                    <input class="form-control" type="datetime-local" id="starts-at-{{ showtime.id }}" name="starts_at"
+                           value="{{ showtime.starts_at_local.strftime('%Y-%m-%dT%H:%M') }}" required>
+                  </div>
+                  <div class="col-md-5">
+                    <label class="form-label" for="room-{{ showtime.id }}">Sala</label>
+                    <input class="form-control" type="text" id="room-{{ showtime.id }}" name="room"
+                           value="{{ showtime.room }}" maxlength="80" placeholder="Asignar sala">
+                  </div>
+                  <div class="col-md-2 d-grid">
+                    <button class="btn btn-primary" type="submit">Guardar</button>
+                  </div>
+                </div>
+                <p class="text-secondary mt-2 mb-0">
+                  {{ showtime.starts_at_local.strftime('%d/%m/%Y a las %H:%M') }} ·
+                  {{ showtime.room or 'Asignación de sala pendiente' }}
+                </p>
+              </form>
+              <form class="mt-2" method="post"
+                    action="{{ url_for('delete_showtime', movie_id=movie._id, showtime_id=showtime.id) }}"
+                    onsubmit="return confirm('¿Eliminar esta función? La película y las demás funciones se conservarán.');">
+                <button class="btn btn-outline-danger btn-sm" type="submit">Eliminar función</button>
+              </form>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-secondary">No hay funciones programadas.</p>
+    {% endif %}
+
+    <div class="card mt-3">
+      <div class="card-body">
+        <h3 class="h5">Agregar función</h3>
+        <form method="post" action="{{ url_for('add_showtime', movie_id=movie._id) }}">
+          <div class="row g-3 align-items-end">
+            <div class="col-md-5">
+              <label class="form-label" for="new-starts-at">Fecha y hora</label>
+              <input class="form-control" type="datetime-local" id="new-starts-at" name="starts_at" required>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label" for="new-room">Sala (opcional)</label>
+              <input class="form-control" type="text" id="new-room" name="room" maxlength="80" placeholder="Asignar ahora o después">
+            </div>
+            <div class="col-md-2 d-grid">
+              <button class="btn btn-success" type="submit">Agregar</button>
+            </div>
+          </div>
+          <p class="form-text mb-0 mt-2">La fecha y hora se interpretan en hora local de Bolivia.</p>
+        </form>
+      </div>
+    </div>
+  </section>
   <h2>Datos de la película</h2>
   {% if movie.get('synopsis') %}<p>{{ movie.synopsis }}</p>{% endif %}
   <dl>
