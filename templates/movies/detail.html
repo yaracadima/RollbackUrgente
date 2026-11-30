@@ -8,32 +8,48 @@
   </a>
 
   {% set default_poster = url_for('static', filename='images/poster-placeholder.svg') %}
-  <section class="card border-0 shadow-sm overflow-hidden mb-4" aria-labelledby="movie-title">
-    <div class="row g-0">
-      <div class="col-md-4 col-lg-3 bg-dark d-flex align-items-center">
+  <section class="card border shadow-sm overflow-hidden mb-4" aria-labelledby="movie-title">
+    <div class="row g-0 align-items-center">
+      <div class="col-md-4 d-flex justify-content-center p-3 p-lg-4">
         <img src="{{ movie.get('poster_url') or default_poster }}" alt="Póster de {{ movie.title }}"
-             class="w-100" style="max-height: 440px; object-fit: contain;"
+             class="img-fluid rounded border" style="max-height: 420px; object-fit: contain;"
              onerror="this.onerror=null;this.src='{{ default_poster }}'">
       </div>
-      <div class="col-md-8 col-lg-9">
+      <div class="col-md-8">
         <div class="card-body p-4 p-lg-5">
-          <div class="d-flex flex-wrap gap-2 mb-3">
-            {% if movie.get('genre') %}<span class="badge text-bg-primary">{{ movie.genre }}</span>{% endif %}
-            {% if movie.get('year') %}<span class="badge text-bg-light border text-dark">{{ movie.year }}</span>{% endif %}
-            {% if movie.get('duration') %}<span class="badge text-bg-light border text-dark">{{ movie.duration }} min</span>{% endif %}
-          </div>
-
-          <h1 id="movie-title" class="display-6 fw-semibold mb-3">{{ movie.title }}</h1>
-          {% if movie.get('synopsis') %}
-            <p class="lead text-secondary mb-4">{{ movie.synopsis }}</p>
-          {% endif %}
-
-          {% if movie.get('director') %}
-            <div class="border-top pt-3">
-              <p class="small text-secondary text-uppercase fw-semibold mb-1">Director</p>
-              <p class="mb-0">{{ movie.director }}</p>
-            </div>
-          {% endif %}
+          <h1 id="movie-title" class="h2 fw-bold border-bottom pb-2 mb-3">{{ movie.title }}</h1>
+          <dl class="mb-0">
+            {% if movie.get('genre') %}
+              <div class="row g-2 py-2 border-bottom">
+                <dt class="col-5 col-lg-4">Género:</dt>
+                <dd class="col-7 col-lg-8 mb-0">{{ movie.genre }}</dd>
+              </div>
+            {% endif %}
+            {% if movie.get('year') %}
+              <div class="row g-2 py-2 border-bottom">
+                <dt class="col-5 col-lg-4">Año de estreno:</dt>
+                <dd class="col-7 col-lg-8 mb-0">{{ movie.year }}</dd>
+              </div>
+            {% endif %}
+            {% if movie.get('director') %}
+              <div class="row g-2 py-2 border-bottom">
+                <dt class="col-5 col-lg-4">Director:</dt>
+                <dd class="col-7 col-lg-8 mb-0">{{ movie.director }}</dd>
+              </div>
+            {% endif %}
+            {% if movie.get('synopsis') %}
+              <div class="border rounded p-3 my-3">
+                <dt class="mb-2">Sinopsis:</dt>
+                <dd class="mb-0">{{ movie.synopsis }}</dd>
+              </div>
+            {% endif %}
+            {% if movie.get('duration') %}
+              <div class="row g-2 py-2">
+                <dt class="col-5 col-lg-4">Duración:</dt>
+                <dd class="col-7 col-lg-8 mb-0">{{ movie.duration }} min</dd>
+              </div>
+            {% endif %}
+          </dl>
         </div>
       </div>
     </div>
