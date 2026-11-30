@@ -73,6 +73,11 @@ def validate_showtime_year(starts_at, movie):
     if starts_at.astimezone(bolivia_timezone).year < movie_year:
         abort(400, description="La función debe programarse en el año de estreno o después.")
 
+
+def validate_future_showtime(starts_at):
+    if starts_at <= datetime.now(timezone.utc):
+        abort(400, description="La fecha y hora de la función deben ser futuras.")
+
 @app.route("/")
 def catalog_home():
     return render_template("home.html")
@@ -163,11 +168,22 @@ def new_movie():
 @app.route("/movies/<movie_id>")
 def movie_detail(movie_id):
     movie = get_movie(movie_id)
+    now_utc = datetime.now(timezone.utc)
     showtimes = get_showtimes(movie)
     for showtime in showtimes:
         showtime["starts_at_local"] = showtime["starts_at"].astimezone(bolivia_timezone)
+        showtime["is_past"] = showtime["starts_at"] <= now_utc
     showtimes.sort(key=lambda item: item["starts_at"])
-    return render_template("movies/detail.html", movie=movie, showtimes=showtimes)
+    minimum_showtime = (
+        datetime.now(bolivia_timezone).replace(second=0, microsecond=0)
+        + timedelta(minutes=1)
+    ).strftime("%Y-%m-%dT%H:%M")
+    return render_template(
+        "movies/detail.html",
+        movie=movie,
+        showtimes=showtimes,
+        minimum_showtime=minimum_showtime,
+    )
 
 
 # HU-06: agregar una función a una película existente
@@ -175,6 +191,7 @@ def movie_detail(movie_id):
 def add_showtime(movie_id):
     movie = get_movie(movie_id)
     starts_at = parse_showtime(request.form.get("starts_at", ""))
+    validate_future_showtime(starts_at)
     validate_showtime_year(starts_at, movie)
 
     showtimes = get_showtimes(movie)
@@ -197,6 +214,8 @@ def update_showtime(movie_id, showtime_id):
         abort(404, description="Función no encontrada.")
 
     starts_at = parse_showtime(request.form.get("starts_at", ""))
+    if starts_at != showtime["starts_at"]:
+        validate_future_showtime(starts_at)
     validate_showtime_year(starts_at, movie)
     showtime.update({
         "starts_at": starts_at,
