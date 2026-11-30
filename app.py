@@ -168,6 +168,31 @@ def new_movie():
 @app.route("/movies/<movie_id>")
 def movie_detail(movie_id):
     movie = get_movie(movie_id)
+    showtimes = get_showtimes(movie)
+    for showtime in showtimes:
+        showtime["starts_at_local"] = showtime["starts_at"].astimezone(bolivia_timezone)
+    showtimes.sort(key=lambda item: item["starts_at"])
+    return render_template("movies/detail.html", movie=movie, showtimes=showtimes)
+
+
+# HU-06: consultar y gestionar las funciones de una película
+@app.route("/movies/<movie_id>/showtimes", methods=["GET", "POST"])
+def manage_showtimes(movie_id):
+    movie = get_movie(movie_id)
+    if request.method == "POST":
+        starts_at = parse_showtime(request.form.get("starts_at", ""))
+        validate_future_showtime(starts_at)
+        validate_showtime_year(starts_at, movie)
+
+        showtimes = get_showtimes(movie)
+        showtimes.append({
+            "id": uuid4().hex,
+            "starts_at": starts_at,
+            "room": request.form.get("room", "").strip(),
+        })
+        movies_collection.update_one({"_id": movie["_id"]}, {"$set": {"showtimes": showtimes}})
+        return redirect(url_for("manage_showtimes", movie_id=movie_id))
+
     now_utc = datetime.now(timezone.utc)
     showtimes = get_showtimes(movie)
     for showtime in showtimes:
@@ -179,29 +204,11 @@ def movie_detail(movie_id):
         + timedelta(minutes=1)
     ).strftime("%Y-%m-%dT%H:%M")
     return render_template(
-        "movies/detail.html",
+        "movies/manage_showtimes.html",
         movie=movie,
         showtimes=showtimes,
         minimum_showtime=minimum_showtime,
     )
-
-
-# HU-06: agregar una función a una película existente
-@app.route("/movies/<movie_id>/showtimes", methods=["POST"])
-def add_showtime(movie_id):
-    movie = get_movie(movie_id)
-    starts_at = parse_showtime(request.form.get("starts_at", ""))
-    validate_future_showtime(starts_at)
-    validate_showtime_year(starts_at, movie)
-
-    showtimes = get_showtimes(movie)
-    showtimes.append({
-        "id": uuid4().hex,
-        "starts_at": starts_at,
-        "room": request.form.get("room", "").strip(),
-    })
-    movies_collection.update_one({"_id": movie["_id"]}, {"$set": {"showtimes": showtimes}})
-    return redirect(url_for("movie_detail", movie_id=movie_id))
 
 
 # HU-06: actualizar fecha, hora o sala de una función
@@ -222,7 +229,7 @@ def update_showtime(movie_id, showtime_id):
         "room": request.form.get("room", "").strip(),
     })
     movies_collection.update_one({"_id": movie["_id"]}, {"$set": {"showtimes": showtimes}})
-    return redirect(url_for("movie_detail", movie_id=movie_id))
+    return redirect(url_for("manage_showtimes", movie_id=movie_id))
 
 
 # HU-06: eliminar una función sin eliminar la película
@@ -235,7 +242,7 @@ def delete_showtime(movie_id, showtime_id):
         abort(404, description="Función no encontrada.")
 
     movies_collection.update_one({"_id": movie["_id"]}, {"$set": {"showtimes": remaining}})
-    return redirect(url_for("movie_detail", movie_id=movie_id))
+    return redirect(url_for("manage_showtimes", movie_id=movie_id))
 
 
 # HU-03: Editar los datos de la película
