@@ -7,53 +7,62 @@
     <span aria-hidden="true">←</span> Volver al catálogo
   </a>
 
-  <h1 class="h2 mb-3">{{ movie.title }}</h1>
   {% set default_poster = url_for('static', filename='images/poster-placeholder.svg') %}
-  <img src="{{ movie.get('poster_url') or default_poster }}" alt="Póster de {{ movie.title }}"
-       class="img-fluid rounded shadow-sm mb-3" width="180"
-       onerror="this.onerror=null;this.src='{{ default_poster }}'">
+  <section class="card border-0 shadow-sm overflow-hidden mb-4" aria-labelledby="movie-title">
+    <div class="row g-0">
+      <div class="col-md-4 col-lg-3 bg-dark d-flex align-items-center">
+        <img src="{{ movie.get('poster_url') or default_poster }}" alt="Póster de {{ movie.title }}"
+             class="w-100" style="max-height: 440px; object-fit: contain;"
+             onerror="this.onerror=null;this.src='{{ default_poster }}'">
+      </div>
+      <div class="col-md-8 col-lg-9">
+        <div class="card-body p-4 p-lg-5">
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            {% if movie.get('genre') %}<span class="badge text-bg-primary">{{ movie.genre }}</span>{% endif %}
+            {% if movie.get('year') %}<span class="badge text-bg-light border text-dark">{{ movie.year }}</span>{% endif %}
+            {% if movie.get('duration') %}<span class="badge text-bg-light border text-dark">{{ movie.duration }} min</span>{% endif %}
+          </div>
 
-  <section class="my-4" aria-labelledby="showtimes-title">
-    <h2 id="showtimes-title" class="h3 mb-3">Funciones y salas</h2>
-    {% if showtimes %}
-      <ul class="list-group shadow-sm">
-        {% for showtime in showtimes %}
-          <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <span class="fw-semibold">{{ showtime.starts_at_local.strftime('%d/%m/%Y a las %H:%M') }}</span>
-            <span class="text-secondary">Sala: {{ showtime.room or 'Asignación de sala pendiente' }}</span>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="text-secondary">No hay funciones programadas.</p>
-    {% endif %}
+          <h1 id="movie-title" class="display-6 fw-semibold mb-3">{{ movie.title }}</h1>
+          {% if movie.get('synopsis') %}
+            <p class="lead text-secondary mb-4">{{ movie.synopsis }}</p>
+          {% endif %}
+
+          {% if movie.get('director') %}
+            <div class="border-top pt-3">
+              <p class="small text-secondary text-uppercase fw-semibold mb-1">Director</p>
+              <p class="mb-0">{{ movie.director }}</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
   </section>
 
-  <section class="card border-0 shadow-sm my-4" aria-labelledby="movie-data-title">
-    <div class="card-body p-4">
-      <h2 id="movie-data-title" class="h3 mb-3">Datos de la película</h2>
-      {% if movie.get('synopsis') %}
-        <p class="lead text-secondary">{{ movie.synopsis }}</p>
-        <hr>
-      {% endif %}
-      <dl class="row mb-0">
-        {% if movie.get('director') %}
-          <dt class="col-sm-3 text-secondary">Director</dt>
-          <dd class="col-sm-9">{{ movie.director }}</dd>
-        {% endif %}
-        {% if movie.get('genre') %}
-          <dt class="col-sm-3 text-secondary">Género</dt>
-          <dd class="col-sm-9">{{ movie.genre }}</dd>
-        {% endif %}
-        {% if movie.get('year') %}
-          <dt class="col-sm-3 text-secondary">Año de estreno</dt>
-          <dd class="col-sm-9">{{ movie.year }}</dd>
-        {% endif %}
-        {% if movie.get('duration') %}
-          <dt class="col-sm-3 text-secondary">Duración</dt>
-          <dd class="col-sm-9 mb-0">{{ movie.duration }} minutos</dd>
-        {% endif %}
-      </dl>
+  <section class="my-4" aria-labelledby="showtimes-title">
+    <div class="mb-3">
+      <h2 id="showtimes-title" class="h3 mb-1">Funciones y salas</h2>
+      <p class="text-secondary mb-0">Horarios programados para esta película</p>
     </div>
+
+    {% if showtimes %}
+      <div class="row row-cols-1 row-cols-md-2 g-3">
+        {% for showtime in showtimes %}
+          <div class="col">
+            <article class="card h-100 border-0 shadow-sm">
+              <div class="card-body d-flex flex-column">
+                <span class="badge text-bg-light border text-dark align-self-start mb-2">Función</span>
+                <h3 class="h5 mb-3">{{ showtime.starts_at_local.strftime('%d/%m/%Y a las %H:%M') }}</h3>
+                <p class="text-secondary mb-0 mt-auto">
+                  Sala: <span class="fw-semibold text-body">{{ showtime.room or 'Asignación de sala pendiente' }}</span>
+                </p>
+              </div>
+            </article>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="alert alert-info" role="status">No hay funciones programadas para esta película.</div>
+    {% endif %}
   </section>
 {% endblock %}

@@ -3,8 +3,8 @@
 {% block title %}Gestionar funciones · {{ movie.title }} · CinePlus{% endblock %}
 
 {% block content %}
-  <a class="btn btn-outline-secondary btn-sm mb-3" href="{{ url_for('movie_detail', movie_id=movie._id) }}">
-    <span aria-hidden="true">←</span> Volver a la película
+  <a class="btn btn-outline-secondary btn-sm mb-3" href="{{ url_for('list_movies') }}">
+    <span aria-hidden="true">←</span> Volver al catálogo
   </a>
 
   <header class="mb-4">
