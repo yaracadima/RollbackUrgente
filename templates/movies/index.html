@@ -9,14 +9,25 @@
   <a class="btn btn-primary" href="/movies/new">Crear película</a>
 </div>
 
-<form action="{{ url_for('list_movies') }}" method="get" class="mb-4">
-  <label for="q" class="form-label">Buscar por título</label>
+<form action="{{ url_for('list_movies') }}" method="get" class="mb-3">
+  <label for="q" class="form-label fw-semibold">Buscar por título</label>
   <div class="input-group">
-    <input type="search" class="form-control" id="q" name="q" value="{{ q }}">
-    <button class="btn btn-outline-primary" type="submit">Buscar</button>
-    {% if q %}<a class="btn btn-outline-secondary" href="{{ url_for('list_movies') }}">Limpiar</a>{% endif %}
+    <input type="search" class="form-control" id="q" name="q"
+           value="{{ q }}" placeholder="Ej: Matrix, Titanic...">
+    <button class="btn btn-primary" type="submit">Buscar</button>
+    {% if q %}
+      <a class="btn btn-outline-secondary" href="{{ url_for('list_movies') }}">Limpiar</a>
+    {% endif %}
   </div>
 </form>
+
+
+{% if q and movies|length %}
+  <p class="text-secondary mb-3">
+    {{ movies|length }} resultado{{ '' if movies|length == 1 else 's' }} para «{{ q }}»
+  </p>
+{% endif %}
+
 
 {% if movies|length %}
   <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-4">
@@ -48,7 +59,10 @@
     {% endfor %}
   </div>
 {% elif q %}
-  <div class="alert alert-info" role="status">No se encontraron películas para «{{ q }}».</div>
+  <div class="alert alert-warning" role="status">
+    No se encontraron películas para «{{ q }}».
+    <a href="{{ url_for('list_movies') }}" class="alert-link">Ver todo el catálogo</a>
+  </div>
 {% else %}
   <div class="alert alert-info text-center py-5" role="status">
     <h2 class="h4">Todavía no hay películas</h2>
