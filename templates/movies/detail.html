@@ -58,7 +58,7 @@
   <section class="my-4" aria-labelledby="showtimes-title">
     <div class="mb-3">
       <h2 id="showtimes-title" class="h3 mb-1">Funciones y salas</h2>
-      <p class="text-secondary mb-0">Horarios programados para esta película</p>
+      <p class="text-secondary mb-0">Próximos horarios para esta película</p>
     </div>
 
     {% if showtimes %}
@@ -78,7 +78,7 @@
         {% endfor %}
       </div>
     {% else %}
-      <div class="alert alert-info" role="status">No hay funciones programadas para esta película.</div>
+      <div class="alert alert-info" role="status">No hay próximas funciones programadas para esta película.</div>
     {% endif %}
   </section>
 {% endblock %}
