@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Gestionar funciones · {{ movie.title }} · CinePlus{% endblock %}
+
+{% block content %}
+  <a class="btn btn-outline-secondary btn-sm mb-3" href="{{ url_for('list_movies') }}">
+    <span aria-hidden="true">←</span> Volver al catálogo
+  </a>
+
+  <header class="mb-4">
+    <p class="text-secondary mb-1">Gestión de cartelera</p>
+    <h1 class="h2 mb-1">Gestionar funciones</h1>
+    <p class="lead mb-0">{{ movie.title }}</p>
+  </header>
+
+  <section class="mb-4" aria-labelledby="scheduled-showtimes-title">
+    <h2 id="scheduled-showtimes-title" class="h3 mb-3">Funciones programadas</h2>
+    {% if showtimes %}
+      <div class="d-grid gap-3">
+        {% for showtime in showtimes %}
+          <article class="card shadow-sm">
+            <div class="card-body">
+              <p class="mb-1 fw-semibold">
+                {{ showtime.starts_at_local.strftime('%d/%m/%Y a las %H:%M') }}
+              </p>
+              <p class="text-secondary mb-0">
+                Sala: {{ showtime.room or 'Asignación de sala pendiente' }}
+              </p>
+
+              <details class="mt-3">
+                <summary class="btn btn-outline-primary btn-sm">Editar función</summary>
+                <form class="mt-3" method="post"
+                      action="{{ url_for('update_showtime', movie_id=movie._id, showtime_id=showtime.id) }}">
+                  <div class="row g-3 align-items-end">
+                    <div class="col-md-5">
+                      <label class="form-label" for="starts-at-{{ showtime.id }}">Fecha y hora</label>
+                      <input class="form-control" type="datetime-local" id="starts-at-{{ showtime.id }}"
+                             name="starts_at" {% if not showtime.is_past %}min="{{ minimum_showtime }}"{% endif %}
+                             value="{{ showtime.starts_at_local.strftime('%Y-%m-%dT%H:%M') }}" required>
+                    </div>
+                    <div class="col-md-5">
+                      <label class="form-label" for="room-{{ showtime.id }}">Sala</label>
+                      <input class="form-control" type="text" id="room-{{ showtime.id }}" name="room"
+                             value="{{ showtime.room }}" maxlength="80" placeholder="Asignar sala">
+                    </div>
+                    <div class="col-md-2 d-grid">
+                      <button class="btn btn-primary" type="submit">Guardar cambios</button>
+                    </div>
+                  </div>
+                  <p class="form-text mb-0 mt-2">Las nuevas fechas deben ser futuras. Se usa la hora local de Bolivia.</p>
+                </form>
+              </details>
+
+              <form class="mt-2" method="post"
+                    action="{{ url_for('delete_showtime', movie_id=movie._id, showtime_id=showtime.id) }}"
+                    onsubmit="return confirm('¿Eliminar esta función? La película y las demás funciones se conservarán.');">
+                <button class="btn btn-outline-danger btn-sm" type="submit">Eliminar función</button>
+              </form>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="alert alert-info" role="status">Esta película todavía no tiene funciones programadas.</div>
+    {% endif %}
+  </section>
+
+  <section class="card border-0 shadow-sm" aria-labelledby="add-showtime-title">
+    <div class="card-body p-4">
+      <h2 id="add-showtime-title" class="h4 mb-3">Agregar función</h2>
+      <form method="post" action="{{ url_for('manage_showtimes', movie_id=movie._id) }}">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-5">
+            <label class="form-label" for="new-starts-at">Fecha y hora</label>
+            <input class="form-control" type="datetime-local" id="new-starts-at" name="starts_at"
+                   min="{{ minimum_showtime }}" required>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label" for="new-room">Sala (opcional)</label>
+            <input class="form-control" type="text" id="new-room" name="room" maxlength="80"
+                   placeholder="Asignar ahora o después">
+          </div>
+          <div class="col-md-2 d-grid">
+            <button class="btn btn-success" type="submit">Agregar función</button>
+          </div>
+        </div>
+        <p class="form-text mb-0 mt-2">La fecha y hora deben ser futuras. Se usa la hora local de Bolivia.</p>
+      </form>
+    </div>
+  </section>
+{% endblock %}
