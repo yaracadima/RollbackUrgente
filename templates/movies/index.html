@@ -38,6 +38,10 @@
               <a class="btn btn-outline-secondary btn-sm" href="/movies/{{ movie.get('_id') }}/edit">Editar</a>
               <a href="{{ url_for('delete_movie', id=movie.get('_id')) }}" class="btn btn-outline-danger btn-sm">Eliminar</a>
             </div>
+            <a class="btn btn-outline-success btn-sm w-100 mt-2"
+               href="{{ url_for('manage_showtimes', movie_id=movie.get('_id')) }}">
+              Gestionar funciones
+            </a>
           </div>
         </article>
       </div>
