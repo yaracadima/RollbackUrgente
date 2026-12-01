@@ -11,7 +11,7 @@ from pymongo.errors import PyMongoError
 from werkzeug.utils import secure_filename
 
 import database as dbase
-from filters import build_query, clean_term
+from filters import build_query, clean_term, clean_year
 from movie import Movie
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024

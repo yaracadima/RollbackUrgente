@@ -11,24 +11,55 @@
 
 <form action="{{ url_for('list_movies') }}" method="get" class="mb-3">
   <label for="q" class="form-label fw-semibold">Buscar por título</label>
-  <div class="input-group">
-    <input type="search" class="form-control" id="q" name="q"
-           value="{{ q }}" placeholder="Ej: Matrix, Titanic...">
-    <button class="btn btn-primary" type="submit">Buscar</button>
-    {% if q %}
-      <a class="btn btn-outline-secondary" href="{{ url_for('list_movies') }}">Limpiar</a>
-    {% endif %}
+  <div class="input-group mb-2">
+  <input type="search" class="form-control" id="q" name="q"
+         value="{{ q }}" placeholder="Ej: Matrix, Titanic...">
+
+  <button class="btn btn-primary rounded-pill px-4" type="submit">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="12" cy="5" r="4"/><circle cx="19" cy="12" r="4"/>
+      <circle cx="12" cy="19" r="4"/><circle cx="5" cy="12" r="4"/>
+      <circle cx="12" cy="12" r="3" fill="gold"/>
+    </svg>
+    Buscar
+  </button>
+
+  {% if has_filters %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('list_movies') }}">Limpiar</a>
+  {% endif %}
+</div>
+
+  <div class="row g-2">
+  <div class="col-md-4">
+   <label for="genre" class="form-label small text-secondary mb-1">Género</label>
+      <select class="form-select" id="genre" name="genre">
+      <option value="">Todos los géneros</option>
+      {% for g in genres %}
+        <option value="{{ g }}" {{ 'selected' if g == genre }}>{{ g }}</option>
+      {% endfor %}
+    </select>
+  </div>
+   <div class="col-6 col-md-3">
+    <label for="year_min" class="form-label small text-secondary mb-1">Año desde</label>
+      <input type="number" class="form-control" id="year_min" name="year_min"
+             value="{{ year_min if year_min is not none }}" placeholder="Ej: 1990">
+    </div>
+    <div class="col-6 col-md-3">
+      <label for="year_max" class="form-label small text-secondary mb-1">Año hasta</label>
+      <input type="number" class="form-control" id="year_max" name="year_max"
+             value="{{ year_max if year_max is not none }}" placeholder="Ej: 1999">
+    </div>
+    <div class="col-md-2 d-flex align-items-end">
+      <button class="btn btn-outline-primary w-100" type="submit">Filtrar</button>
+    </div>
   </div>
 </form>
 
-
-{% if q and movies|length %}
+{% if has_filters and movies|length %}
   <p class="text-secondary mb-3">
-    {{ movies|length }} resultado{{ '' if movies|length == 1 else 's' }} para «{{ q }}»
+    {{ movies|length }} resultado{{ '' if movies|length == 1 else 's' }}
   </p>
 {% endif %}
-
-
 {% if movies|length %}
   <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-4">
     {% for movie in movies %}
@@ -58,9 +89,9 @@
       </div>
     {% endfor %}
   </div>
-{% elif q %}
+{% elif has_filters %}
   <div class="alert alert-warning" role="status">
-    No se encontraron películas para «{{ q }}».
+    No se encontraron películas con esos criterios.
     <a href="{{ url_for('list_movies') }}" class="alert-link">Ver todo el catálogo</a>
   </div>
 {% else %}
