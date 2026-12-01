@@ -372,14 +372,27 @@ def delete_movie(id):
     remove_uploaded_poster(movie.get("poster_url"))
     return redirect(url_for("list_movies"))
 
-# HU-05: listar el catálogo de películas
+# HU-05: listar el catálogo de películas - 
+#HU-07 Buscar Peliculas por Filtro y HU-08 Filtrar por género y rango de años
 @app.route("/movies")
 def list_movies():
     q = clean_term(request.args.get("q"))
+    genre = clean_term(request.args.get("genre"))
+    year_min = clean_year(request.args.get("year_min"))
+    year_max = clean_year(request.args.get("year_max"))
+
+    if year_min is not None and year_max is not None and year_min > year_max:
+        abort(400, description="El año inicial no puede ser mayor que el final.")
+
     movies = list(
-        movies_collection.find(build_query(q)).sort([("title", 1), ("year", -1)])
+        movies_collection.find(build_query(q, genre, year_min, year_max))
+        .sort([("title", 1), ("year", -1)])
     )
-    return render_template("movies/index.html", movies=movies, q=q)
+    genres = sorted(movies_collection.distinct("genre"))
+    return render_template(
+        "movies/index.html", movies=movies, genres=genres, q=q, genre=genre,
+        year_min=year_min, year_max=year_max
+    )
 
 if __name__ == "__main__":
     app.run(debug=True, port=4000)
