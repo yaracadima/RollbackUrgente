@@ -56,15 +56,21 @@ def get_showtimes(movie):
     return showtimes
 
 
-def save_showtimes(movie, showtimes):
-    # Solo guardar si seguimos editando la lista que leímos de MongoDB.
-    previous = movie["showtimes"] if "showtimes" in movie else {"$exists": False}
-    result = movies_collection.update_one(
-        {"_id": movie["_id"], "showtimes": previous},
-        {"$set": {"showtimes": showtimes}},
-    )
-    if result.matched_count == 0:
-        abort(409, description="Las funciones cambiaron mientras editabas. Vuelve a la lista y reintenta.")
+def save_showtimes(movie, apply_change):
+    # Volver a aplicar la operación sobre los datos actuales si otra escritura se adelanta.
+    for _ in range(8):
+        previous = movie["showtimes"] if "showtimes" in movie else {"$exists": False}
+        year = movie["year"] if "year" in movie else {"$exists": False}
+        showtimes = apply_change(movie, get_showtimes(movie))
+        result = movies_collection.update_one(
+            {"_id": movie["_id"], "showtimes": previous, "year": year},
+            {"$set": {"showtimes": showtimes}},
+        )
+        if result.matched_count:
+            return
+        movie = get_movie(movie["_id"])
+
+    abort(409, description="Hay varias actualizaciones en curso. Intenta guardar de nuevo.")
 
 
 def parse_showtime(value):
@@ -197,15 +203,18 @@ def manage_showtimes(movie_id):
     if request.method == "POST":
         starts_at = parse_showtime(request.form.get("starts_at", ""))
         validate_future_showtime(starts_at)
-        validate_showtime_year(starts_at, movie)
-
-        showtimes = get_showtimes(movie)
-        showtimes.append({
+        new_showtime = {
             "id": uuid4().hex,
             "starts_at": starts_at,
             "room": request.form.get("room", "").strip(),
-        })
-        save_showtimes(movie, showtimes)
+        }
+
+        def add_showtime(current_movie, showtimes):
+            validate_showtime_year(starts_at, current_movie)
+            showtimes.append(new_showtime)
+            return showtimes
+
+        save_showtimes(movie, add_showtime)
         return redirect(url_for("manage_showtimes", movie_id=movie_id))
 
     now_utc = datetime.now(timezone.utc)
@@ -230,20 +239,20 @@ def manage_showtimes(movie_id):
 @app.route("/movies/<movie_id>/showtimes/<showtime_id>", methods=["POST"])
 def update_showtime(movie_id, showtime_id):
     movie = get_movie(movie_id)
-    showtimes = get_showtimes(movie)
-    showtime = next((item for item in showtimes if item["id"] == showtime_id), None)
-    if showtime is None:
-        abort(404, description="Función no encontrada.")
-
     starts_at = parse_showtime(request.form.get("starts_at", ""))
-    if starts_at != showtime["starts_at"]:
-        validate_future_showtime(starts_at)
-    validate_showtime_year(starts_at, movie)
-    showtime.update({
-        "starts_at": starts_at,
-        "room": request.form.get("room", "").strip(),
-    })
-    save_showtimes(movie, showtimes)
+    room = request.form.get("room", "").strip()
+
+    def edit_showtime(current_movie, showtimes):
+        showtime = next((item for item in showtimes if item["id"] == showtime_id), None)
+        if showtime is None:
+            abort(404, description="Función no encontrada.")
+        if starts_at != showtime["starts_at"]:
+            validate_future_showtime(starts_at)
+        validate_showtime_year(starts_at, current_movie)
+        showtime.update({"starts_at": starts_at, "room": room})
+        return showtimes
+
+    save_showtimes(movie, edit_showtime)
     return redirect(url_for("manage_showtimes", movie_id=movie_id))
 
 
@@ -251,12 +260,13 @@ def update_showtime(movie_id, showtime_id):
 @app.route("/movies/<movie_id>/showtimes/<showtime_id>/delete", methods=["POST"])
 def delete_showtime(movie_id, showtime_id):
     movie = get_movie(movie_id)
-    showtimes = get_showtimes(movie)
-    remaining = [item for item in showtimes if item["id"] != showtime_id]
-    if len(remaining) == len(showtimes):
-        abort(404, description="Función no encontrada.")
+    def remove_showtime(_current_movie, showtimes):
+        remaining = [item for item in showtimes if item["id"] != showtime_id]
+        if len(remaining) == len(showtimes):
+            abort(404, description="Función no encontrada.")
+        return remaining
 
-    save_showtimes(movie, remaining)
+    save_showtimes(movie, remove_showtime)
     return redirect(url_for("manage_showtimes", movie_id=movie_id))
 
 
