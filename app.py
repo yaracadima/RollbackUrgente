@@ -58,6 +58,17 @@ def get_showtimes(movie):
     return showtimes
 
 
+def save_showtimes(movie, showtimes):
+    # Solo guardar si seguimos editando la lista que leímos de MongoDB.
+    previous = movie["showtimes"] if "showtimes" in movie else {"$exists": False}
+    result = movies_collection.update_one(
+        {"_id": movie["_id"], "showtimes": previous},
+        {"$set": {"showtimes": showtimes}},
+    )
+    if result.matched_count == 0:
+        abort(409, description="Las funciones cambiaron mientras editabas. Vuelve a la lista y reintenta.")
+
+
 def parse_showtime(value):
     """Parse a local Bolivia datetime input and store it as UTC."""
     try:
@@ -197,7 +208,11 @@ def new_movie():
 @app.route("/movies/<movie_id>")
 def movie_detail(movie_id):
     movie = get_movie(movie_id)
-    showtimes = get_showtimes(movie)
+    now_utc = datetime.now(timezone.utc)
+    showtimes = [
+        showtime for showtime in get_showtimes(movie)
+        if showtime["starts_at"] >= now_utc
+    ]
     for showtime in showtimes:
         showtime["starts_at_local"] = showtime["starts_at"].astimezone(bolivia_timezone)
     showtimes.sort(key=lambda item: item["starts_at"])
@@ -219,7 +234,7 @@ def manage_showtimes(movie_id):
             "starts_at": starts_at,
             "room": request.form.get("room", "").strip(),
         })
-        movies_collection.update_one({"_id": movie["_id"]}, {"$set": {"showtimes": showtimes}})
+        save_showtimes(movie, showtimes)
         return redirect(url_for("manage_showtimes", movie_id=movie_id))
 
     now_utc = datetime.now(timezone.utc)
@@ -257,7 +272,7 @@ def update_showtime(movie_id, showtime_id):
         "starts_at": starts_at,
         "room": request.form.get("room", "").strip(),
     })
-    movies_collection.update_one({"_id": movie["_id"]}, {"$set": {"showtimes": showtimes}})
+    save_showtimes(movie, showtimes)
     return redirect(url_for("manage_showtimes", movie_id=movie_id))
 
 
@@ -270,7 +285,7 @@ def delete_showtime(movie_id, showtime_id):
     if len(remaining) == len(showtimes):
         abort(404, description="Función no encontrada.")
 
-    movies_collection.update_one({"_id": movie["_id"]}, {"$set": {"showtimes": remaining}})
+    save_showtimes(movie, remaining)
     return redirect(url_for("manage_showtimes", movie_id=movie_id))
 
 
